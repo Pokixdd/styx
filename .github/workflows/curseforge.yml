@@ -1,0 +1,36 @@
+name: curseforge
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release to upload again, e.g. 1.0.1
+        required: true
+      parent:
+        description: CurseForge file ID of its all-in-one if that one is already up (then only the module zips go up)
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Download release zips
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: gh release download "v$VERSION" --pattern "*.zip" --dir dist
+
+      - name: Upload to CurseForge
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          CF_PROJECT_ID: ${{ vars.CF_PROJECT_ID }}
+          CF_PARENT_FILE_ID: ${{ inputs.parent }}
+          VERSION: ${{ inputs.version }}
+        run: styx/tools/curseforge.sh dist "$VERSION"
