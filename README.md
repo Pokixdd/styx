@@ -23,8 +23,8 @@ Unzip into `World of Warcraft/<game folder>/Interface/AddOns`.
 
 ## CurseForge
 
-One project, like EllesmereUI: the CurseForge app installs the all-in-one zip, and every module zip is an additional
-file of that release for standalone downloads on the website. Modules can be switched off in styx → Settings.
+One project with the all-in-one zip, like EllesmereUI. Modules can be switched off in styx → Settings. CurseForge
+takes no additional files for WoW projects, so the single-module zips are only on the GitHub releases.
 
 Setup, once:
 
@@ -35,7 +35,8 @@ Setup, once:
    `CF_PROJECT_ID` (the project ID).
 
 From then on every release is uploaded by `styx/tools/curseforge.sh`, tagged with the game version from the first
-`## Interface` of `styx/styx.toc` (16001 → 1.60.1, WoW Forever).
+`## Interface` of `styx/styx.toc` (16001 → 1.60.1, WoW Forever). If an upload failed, run the `curseforge` workflow
+under Actions with the version to send it again.
 
 The project page text lives in `CURSEFORGE.md`; paste it with CurseForge's Markdown editor.
 

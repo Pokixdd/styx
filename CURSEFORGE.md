@@ -1,6 +1,6 @@
 **The guild addon for WoW Forever.** One window for your whole guild: a soundboard, guild members on the map, professions and recipes, gear inspect and a raid planner.
 
-Take everything or only the modules you want. Every module also works on its own.
+Every module is its own addon: keep what you use and switch off the rest.
 
 ## Modules
 
@@ -41,9 +41,8 @@ Take everything or only the modules you want. Every module also works on its own
 - **Settings**: window scale, minimap button and which modules are turned on
 
 ## Download
-- **All-in-one:** the main file, with every module. This is what the CurseForge app installs
-- **Single modules:** under *Additional files* of each release, each with the styx core included
-- Installed everything? Turn off the modules you don't need in styx → Settings
+- One download with every module
+- Don't need a module? Turn it off in styx → Settings or in your AddOns list
 
 ## Good to know
 - Made for **WoW Forever**
