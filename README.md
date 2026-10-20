@@ -37,6 +37,8 @@ Setup, once:
 From then on every release is uploaded by `styx/tools/curseforge.sh`, tagged with the game version from the first
 `## Interface` of `styx/styx.toc` (16001 → 1.60.1, WoW Forever).
 
+The project page text lives in `CURSEFORGE.md`; paste it with CurseForge's Markdown editor.
+
 ## Versions
 
 Never edit `## Version` in a toc by hand. The tocs say `@project-version@`; the release build stamps the real
