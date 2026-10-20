@@ -76,3 +76,14 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "styx $VERSION" \
             --generate-notes
+
+      - name: Upload to CurseForge
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          CF_PROJECT_ID: ${{ vars.CF_PROJECT_ID }}
+        run: |
+          if [ -z "$CF_API_KEY" ] || [ -z "$CF_PROJECT_ID" ]; then
+            echo "CurseForge not set up yet: needs secret CF_API_KEY and variable CF_PROJECT_ID"
+            exit 0
+          fi
+          styx/tools/curseforge.sh dist "${{ steps.version.outputs.version }}"

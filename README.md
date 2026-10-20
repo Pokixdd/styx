@@ -21,6 +21,22 @@ Every push to `main` publishes a GitHub release with:
 
 Unzip into `World of Warcraft/<game folder>/Interface/AddOns`.
 
+## CurseForge
+
+One project, like EllesmereUI: the CurseForge app installs the all-in-one zip, and every module zip is an additional
+file of that release for standalone downloads on the website. Modules can be switched off in styx → Settings.
+
+Setup, once:
+
+1. Create the project in the [author console](https://authors.curseforge.com) (World of Warcraft → Addons). The
+   project ID is in the address bar of its overview page.
+2. Create an API token under [API tokens](https://authors.curseforge.com/#/settings/api-tokens).
+3. On GitHub: Settings → Secrets and variables → Actions → secret `CF_API_KEY` (the token) and variable
+   `CF_PROJECT_ID` (the project ID).
+
+From then on every release is uploaded by `styx/tools/curseforge.sh`, tagged with the game version from the first
+`## Interface` of `styx/styx.toc` (16001 → 1.60.1, WoW Forever).
+
 ## Versions
 
 Never edit `## Version` in a toc by hand. The tocs say `@project-version@`; the release build stamps the real
