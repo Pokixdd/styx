@@ -41,7 +41,8 @@ Every module is its own addon: keep what you use and switch off the rest.
 - **Settings**: window scale, minimap button and which modules are turned on
 
 ## Download
-- One download with every module
+- **All-in-one:** this download, with every module
+- **Single modules:** on [GitHub](https://github.com/Pokixdd/styx/releases), each with the styx core included
 - Don't need a module? Turn it off in styx → Settings or in your AddOns list
 
 ## Good to know

@@ -24,7 +24,8 @@ Unzip into `World of Warcraft/<game folder>/Interface/AddOns`.
 ## CurseForge
 
 One project with the all-in-one zip, like EllesmereUI. Modules can be switched off in styx → Settings. CurseForge
-takes no additional files for WoW projects, so the single-module zips are only on the GitHub releases.
+takes no additional files for WoW projects, so the single-module zips are only on the GitHub releases (linked from
+the CurseForge description).
 
 Setup, once:
 
