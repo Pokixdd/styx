@@ -1,0 +1,78 @@
+name: release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Work out the version
+        id: version
+        run: |
+          last=$(git tag --list 'v*' --sort=-v:refname | head -1)
+          if [ -z "$last" ]; then
+            next=1.0.0
+          else
+            IFS=. read -r major minor patch <<< "${last#v}"
+            messages=$(git log "$last"..HEAD --pretty=%B)
+            if grep -qi '#major' <<< "$messages"; then
+              next="$((major + 1)).0.0"
+            elif grep -qi '#minor' <<< "$messages"; then
+              next="$major.$((minor + 1)).0"
+            else
+              next="$major.$minor.$((patch + 1))"
+            fi
+          fi
+          echo "version=$next" >> "$GITHUB_OUTPUT"
+          echo "Releasing $next"
+
+      - name: Run tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y luajit
+          cd styx/tools/test
+          for test in test_*.lua; do
+            echo "== $test"
+            luajit "$test"
+          done
+
+      # The renderer decides by file age and a fresh checkout looks newer than any cached file,
+      # so a cache hit skips it entirely; the key covers every input of the render.
+      - name: Restore 3D sounds
+        id: sounds
+        uses: actions/cache@v6
+        with:
+          path: styx_soundboard/sounds/3d
+          key: sounds3d-${{ hashFiles('styx_soundboard/sounds/*.ogg', 'styx_soundboard/sounds/sounds.lua', 'styx_soundboard/tools/make_3d_sounds.py') }}
+
+      - name: Render 3D sounds
+        if: steps.sounds.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get install -y ffmpeg vorbis-tools
+          python3 styx_soundboard/tools/make_3d_sounds.py
+
+      - name: Build zips
+        run: styx/tools/build.sh dist "${{ steps.version.outputs.version }}"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "v$VERSION" dist/*.zip \
+            --target "$GITHUB_SHA" \
+            --title "styx $VERSION" \
+            --generate-notes

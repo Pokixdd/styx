@@ -1,0 +1,24 @@
+## Interface: 16001, 120105, 120100
+## Title: |cff2f7bffstyx|r
+## Notes: styx guild addon: the styx window, minimap button and guild data sync used by every styx module.
+## Author: styx
+## Version: @project-version@
+## Group: styx
+## IconTexture: Interface\AddOns\styx\Media\LogoSmall.tga
+## SavedVariables: styxDB
+
+Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
+Libs\AceComm-3.0\AceComm-3.0.xml
+Libs\AceSerializer-3.0\AceSerializer-3.0.xml
+Libs\LibDeflate\lib.xml
+
+Core\Core.lua
+Core\Comm.lua
+Core\Guild.lua
+UI\Theme.lua
+UI\Widgets.lua
+UI\Window.lua
+UI\Minimap.lua
+Pages\Home.lua
+Pages\Settings.lua

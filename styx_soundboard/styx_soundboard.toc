@@ -1,0 +1,13 @@
+## Interface: 16001, 120105, 120100
+## Title: |cff2f7bffstyx|r Soundboard
+## Notes: Play sounds for your group, raid or nearby guild members with /sb, with distance volume and 3D direction.
+## Author: styx
+## Version: @project-version@
+## Group: styx
+## Dependencies: styx
+## IconTexture: Interface\AddOns\styx\Media\LogoSmall.tga
+## SavedVariables: styx_soundboardDB
+
+sounds\sounds.lua
+Soundboard.lua
+Page.lua

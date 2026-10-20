@@ -1,0 +1,20 @@
+## Interface: 16001, 120105, 120100
+## Title: |cff2f7bffstyx|r Raid Planner
+## Notes: Plan 10-man and 20-man raid teams with drag and drop, see covered buffs and debuffs, invite a team.
+## Author: styx
+## Version: @project-version@
+## Group: styx
+## Dependencies: styx
+## IconTexture: Interface\AddOns\styx\Media\LogoSmall.tga
+## SavedVariables: styx_raidplannerDB
+
+Data.lua
+Info.lua
+Plan.lua
+Group.lua
+Sync.lua
+Drag.lua
+Roster.lua
+Teams.lua
+Auras.lua
+Page.lua

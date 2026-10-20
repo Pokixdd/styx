@@ -1,0 +1,14 @@
+## Interface: 16001, 120105, 120100
+## Title: |cff2f7bffstyx|r Inspect
+## Notes: Inspect any guild member's equipped gear in a character window, even when they are far away.
+## Author: styx
+## Version: @project-version@
+## Group: styx
+## Dependencies: styx
+## IconTexture: Interface\AddOns\styx\Media\LogoSmall.tga
+## SavedVariables: styx_inspectDB
+
+Inspect.lua
+Window.lua
+Page.lua
+Menu.lua

@@ -1,0 +1,12 @@
+## Interface: 16001, 120105, 120100
+## Title: |cff2f7bffstyx|r Map Dots
+## Notes: Shares your position with the guild and shows guild members as class-colored dots on the world map.
+## Author: styx
+## Version: @project-version@
+## Group: styx
+## Dependencies: styx
+## IconTexture: Interface\AddOns\styx\Media\LogoSmall.tga
+## SavedVariables: styx_mapdotsDB
+
+MapDots.lua
+Page.lua

@@ -1,0 +1,5 @@
+.DS_Store
+._*
+__pycache__/
+dist/
+styx_soundboard/sounds/3d/
