@@ -13,6 +13,7 @@ local POSITION_SCALE = 10000
 local CIRCLE        = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local FALLBACK_DOT  = { r = 0.2, g = 1, b = 0.4 }
 local PIN_LEVEL     = "PIN_FRAME_LEVEL_GROUP_MEMBER"
+local BORDER        = 1.5
 
 local defaults = { share = true, show = true, dotSize = 12 }
 
@@ -86,8 +87,6 @@ local function get_pin(index)
     pin.border:SetTexture(CIRCLE)
     pin.border:SetVertexColor(0, 0, 0, 0.9)
     pin.dot = pin:CreateTexture(nil, "ARTWORK")
-    pin.dot:SetPoint("TOPLEFT", 1.5, -1.5)
-    pin.dot:SetPoint("BOTTOMRIGHT", -1.5, 1.5)
     pin.dot:SetTexture(CIRCLE)
     pin:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -119,6 +118,8 @@ function MapDots:RefreshPins()
     local width, height = canvas:GetWidth(), canvas:GetHeight()
     local scale = canvas:GetScale()
     if not scale or scale <= 0 then scale = 1 end
+    -- Pins live in the canvas's zoomed space: both the dot and its border shrink as the map zooms in.
+    local size, inset = db.dotSize / scale, BORDER / scale
     -- The map's own level for party members sits above all map art, OpenMap's stitched art included. Frame level
     -- changes on the map are blocked in combat (see OpenMap's Compat.lua), so pins made then are lifted after it.
     local levels = WorldMapFrame:GetPinFrameLevelsManager()
@@ -134,7 +135,9 @@ function MapDots:RefreshPins()
                     local pin = get_pin(count)
                     if level and pin:GetFrameLevel() ~= level then pin:SetFrameLevel(level) end
                     pin.name, pin.class = name, member.class
-                    pin:SetSize(db.dotSize / scale, db.dotSize / scale)
+                    pin:SetSize(size, size)
+                    pin.dot:SetPoint("TOPLEFT", inset, -inset)
+                    pin.dot:SetPoint("BOTTOMRIGHT", -inset, inset)
                     pin:ClearAllPoints()
                     pin:SetPoint("CENTER", canvas, "TOPLEFT", x * width, -y * height)
                     local color = RAID_CLASS_COLORS[member.class or ""] or FALLBACK_DOT

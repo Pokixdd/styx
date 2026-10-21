@@ -113,6 +113,12 @@ T.check("after combat: it's lifted to the party-member level", made._level == GR
 canvas._scale = 2
 openMapCallbacks.OpenMap_ViewChanged("OpenMap_ViewChanged", 0.5, 0.5, 2)
 T.check("OpenMap zoom: dots resize right away", made._w == 6, made._w)
+canvas._scale = 8
+openMapCallbacks.OpenMap_ViewChanged("OpenMap_ViewChanged", 0.5, 0.5, 8)
+local topLeft
+for _, point in ipairs(made.dot._points) do if point[1] == "TOPLEFT" then topLeft = point end end
+local inner = made._w - 2 * (topLeft and topLeft[2] or math.huge)
+T.check("fully zoomed in: the colored dot still fills its border", inner > 0 and math.abs(inner / made._w - 0.75) < 0.001, inner)
 canvas._scale = 1
 OpenMapAPI.stitched = false
 openMapCallbacks.OpenMap_StitchedChanged("OpenMap_StitchedChanged", false)
