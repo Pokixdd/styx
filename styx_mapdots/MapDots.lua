@@ -12,6 +12,7 @@ local TEST_DOT_SHIFT = 0.01
 local POSITION_SCALE = 10000
 local CIRCLE        = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local FALLBACK_DOT  = { r = 0.2, g = 1, b = 0.4 }
+local PIN_LEVEL     = "PIN_FRAME_LEVEL_GROUP_MEMBER"
 
 local defaults = { share = true, show = true, dotSize = 12 }
 
@@ -67,12 +68,18 @@ local function resolve_position(member, viewedMap)
     return x, y
 end
 
+-- OpenMap's stitched map also shows the zones around the map underneath, so place members anywhere on it.
+local function stitched_position(member)
+    local openMap = OpenMapAPI
+    if not (openMap and openMap.CanvasFromWorldPos and openMap.IsStitched()) then return end
+    if not (member.continent and member.world) then return end
+    return openMap.CanvasFromWorldPos(member.continent, member.world:GetXY())
+end
+
 local function get_pin(index)
     local pin = pins[index]
     if pin then return pin end
     pin = CreateFrame("Frame", nil, WorldMapFrame:GetCanvas())
-    pin:SetFrameStrata("HIGH")
-    pin:SetFrameLevel(2000)
     pin:EnableMouse(true)
     pin.border = pin:CreateTexture(nil, "BACKGROUND")
     pin.border:SetAllPoints()
@@ -112,14 +119,20 @@ function MapDots:RefreshPins()
     local width, height = canvas:GetWidth(), canvas:GetHeight()
     local scale = canvas:GetScale()
     if not scale or scale <= 0 then scale = 1 end
+    -- The map's own level for party members sits above all map art, OpenMap's stitched art included. Frame level
+    -- changes on the map are blocked in combat (see OpenMap's Compat.lua), so pins made then are lifted after it.
+    local levels = WorldMapFrame:GetPinFrameLevelsManager()
+    local level = levels and not InCombatLockdown() and levels:GetValidFrameLevel(PIN_LEVEL)
     local count = 0
     if db.show then
         for name, member in pairs(self.members) do
             if not styx.IsSelf(name) and not is_grouped(name) then
-                local x, y = resolve_position(member, viewedMap)
+                local x, y = stitched_position(member)
+                if not x then x, y = resolve_position(member, viewedMap) end
                 if x then
                     count = count + 1
                     local pin = get_pin(count)
+                    if level and pin:GetFrameLevel() ~= level then pin:SetFrameLevel(level) end
                     pin.name, pin.class = name, member.class
                     pin:SetSize(db.dotSize / scale, db.dotSize / scale)
                     pin:ClearAllPoints()
@@ -216,6 +229,13 @@ styx:On("ADDON_LOADED", function(name)
     C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
     hooksecurefunc(WorldMapFrame, "OnMapChanged", function() MapDots:RefreshPins() end)
     WorldMapFrame:HookScript("OnShow", function() MapDots:RefreshPins() end)
+end)
+styx:On("PLAYER_LOGIN", function()
+    local openMap = OpenMapAPI
+    if not (openMap and openMap.RegisterCallback) then return end
+    local function refresh() MapDots:RefreshPins() end
+    openMap.RegisterCallback(MapDots, "OpenMap_ViewChanged", refresh)
+    openMap.RegisterCallback(MapDots, "OpenMap_StitchedChanged", refresh)
 end)
 styx:On("CHAT_MSG_ADDON", on_message)
 

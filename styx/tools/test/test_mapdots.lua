@@ -16,10 +16,23 @@ C_Map = {
 UnitInParty = function() return false end
 UnitInRaid = function() return nil end
 local canvas = env.mock({ _w = 1000, _h = 700 })
+local GROUP_LEVEL = 2380
 WorldMapFrame = env.mock({ _name = "WorldMapFrame", _shown = false })
 WorldMapFrame.GetCanvas = function() return canvas end
 WorldMapFrame.GetMapID = function() return WorldMapFrame.mapID or 1411 end
 WorldMapFrame.OnMapChanged = function() end
+WorldMapFrame.GetPinFrameLevelsManager = function()
+    return { GetValidFrameLevel = function(_, kind) return kind == "PIN_FRAME_LEVEL_GROUP_MEMBER" and GROUP_LEVEL or 2000 end }
+end
+
+-- OpenMap: its stitched view shows past the map underneath, so canvas positions can leave 0..1
+local openMapCallbacks = {}
+OpenMapAPI = {
+    stitched = false,
+    IsStitched = function() return OpenMapAPI.stitched end,
+    CanvasFromWorldPos = function(_, x, y) if OpenMapAPI.stitched then return x / 1000 + 0.5, y / 1000 end end,
+    RegisterCallback = function(_, event, fn) openMapCallbacks[event] = fn end,
+}
 
 env.addons.GuildMapDots = { meta = { Title = "GuildMapDots" }, loaded = true }
 env.load_toc(ADDONS, "styx")
@@ -52,6 +65,7 @@ end
 T.check("dot drawn on map", pin ~= nil and pin.name == "Bob")
 local x, y = pin._points[#pin._points][4], pin._points[#pin._points][5]
 T.check("dot at Bob's position", math.abs(x - 600) < 0.01 and math.abs(y + 210) < 0.01, tostring(x) .. "," .. tostring(y))
+T.check("dot at the map's party-member level (above OpenMap's art)", pin._level == GROUP_LEVEL, pin._level)
 
 SlashCmdList.STYXMAPDOTS("show")
 env.run(1.2)
@@ -68,6 +82,41 @@ T.check("no broadcast while sharing is off", not stillSending)
 WorldMapFrame.mapID = 1414
 env.run(1.2)
 T.check("dot also on continent map", pin:IsShown())
+
+local function dot_of(name)
+    for _, f in ipairs(env.frames) do
+        if f._parent == canvas and f._shown and f.name == name then return f end
+    end
+end
+WorldMapFrame.mapID = 1411
+OpenMapAPI.stitched = true
+env.sent = { { prefix = "GMD1", msg = "P|1413|9000|4000|DRUID", chat = "GUILD" } }
+env.deliver("Carl")
+env.run(1.2)
+local carl = dot_of("Carl")
+T.check("OpenMap: member in the next zone shows on the stitched map", carl ~= nil)
+local cx, cy = carl._points[#carl._points][4], carl._points[#carl._points][5]
+T.check("OpenMap: placed where OpenMap puts it, past the map underneath", math.abs(cx - 1400) < 0.01 and math.abs(cy + 280) < 0.01, cx .. "," .. cy)
+
+local framesBefore = #env.frames
+InCombatLockdown = function() return true end
+env.sent = { { prefix = "GMD1", msg = "P|1411|2000|2000|PRIEST", chat = "GUILD" } }
+env.deliver("Dana")
+env.run(1.2)
+local made
+for i = framesBefore + 1, #env.frames do if env.frames[i]._parent == canvas then made = env.frames[i] end end
+T.check("in combat: a new dot's frame level is left alone", made ~= nil and made._level == nil, made and made._level)
+InCombatLockdown = function() return false end
+env.run(1.2)
+T.check("after combat: it's lifted to the party-member level", made._level == GROUP_LEVEL, made._level)
+
+canvas._scale = 2
+openMapCallbacks.OpenMap_ViewChanged("OpenMap_ViewChanged", 0.5, 0.5, 2)
+T.check("OpenMap zoom: dots resize right away", made._w == 6, made._w)
+canvas._scale = 1
+OpenMapAPI.stitched = false
+openMapCallbacks.OpenMap_StitchedChanged("OpenMap_StitchedChanged", false)
+T.check("OpenMap off again: the next zone's member is gone", dot_of("Carl") == nil)
 
 env.run(20)
 page:RefreshList()
