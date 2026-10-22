@@ -201,6 +201,12 @@ function Scan:Recipes()
     store_recipes(prof, learned)
 end
 
+-- The profession your own crafting window shows (nil when it's closed or shows someone else's).
+function Scan:OpenProfession()
+    if not windowOpen or not own_window() then return nil end
+    return window_profession(ns.Own().profs)
+end
+
 -- Once per session: drop recipes that belong to another profession, then share the corrected lists.
 function Scan:Validate()
     if self.validated then return end

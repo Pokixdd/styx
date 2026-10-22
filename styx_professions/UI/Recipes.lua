@@ -11,7 +11,9 @@ local DETAIL_WIDTH  = 290
 local HEADER_TOP    = 44
 local PANEL_TOP     = 64
 local DETAIL_TOP    = 60
+local FOOTER_HEIGHT = 48
 local MAX_NAMES     = 4
+local ORDER_WIDTH   = 96
 local ALL_PROFESSIONS, ALL_MEMBERS = 0, ""
 
 local function hex(color)
@@ -122,9 +124,19 @@ local function update_knower_row(row, m, index)
     W.SetWhisper(row.whisper, m)
 end
 
+local function orderable(result)
+    for _, m in ipairs(result.knowers) do
+        if m.name ~= ns.MyName() then return true end
+    end
+    return false
+end
+
 local function update_detail(frame)
     local current = frame.current
     frame.detailIcon:SetShown(current ~= nil)
+    frame.order:SetShown(current ~= nil and orderable(current))
+    frame.track:SetShown(current ~= nil and ns.Track:Available() and ns.Orders:Reagents(current.id) ~= nil)
+    frame.track:Refresh()
     if current then frame.detailIcon:SetTexture(current.icon) end
     frame.detailName:SetText(current and current.name or L["No recipe selected"])
     frame.detailSub:SetText(current and current.profName or "")
@@ -186,9 +198,24 @@ local function build_detail(frame, results)
     frame.detailSub = UI.Text(detail, "", 12, "regular", C.muted)
     frame.detailSub:SetPoint("TOPLEFT", frame.detailIcon, "RIGHT", 10, -3)
     W.Line(detail, -DETAIL_TOP)
+
+    local footer = CreateFrame("Frame", nil, detail)
+    footer:SetPoint("BOTTOMLEFT", 1, 1)
+    footer:SetPoint("BOTTOMRIGHT", -1, 1)
+    footer:SetHeight(FOOTER_HEIGHT)
+    W.Line(footer, 0)
+    frame.order = UI.Button(footer, L["Order"], "primary", function()
+        if frame.current then ns.ShowNewOrder(frame.current.id) end
+    end, ORDER_WIDTH, 28)
+    frame.order:SetPoint("RIGHT", -12, 0)
+    frame.track = W.TrackCheckbox(footer, L["Track recipe"],
+        function() return frame.current ~= nil and ns.Track:IsTracked(frame.current.id) end,
+        function(value) if frame.current then ns.Track:Set(frame.current.id, value) end end)
+    frame.track:SetPoint("LEFT", 12, 0)
+
     frame.knowers = UI.List(detail, KNOWER_ROW, knower_row_factory(frame), update_knower_row)
     frame.knowers:SetPoint("TOPLEFT", 1, -(DETAIL_TOP + 1))
-    frame.knowers:SetPoint("BOTTOMRIGHT", -1, 1)
+    frame.knowers:SetPoint("BOTTOMRIGHT", footer, "TOPRIGHT", 0, 0)
 end
 
 local function build(frame)

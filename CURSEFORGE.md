@@ -1,4 +1,4 @@
-**The guild addon for WoW Forever.** One window for your whole guild: a soundboard, guild members on the map, professions and recipes, gear inspect and a raid planner.
+**The guild addon for WoW Forever.** One window for your whole guild: a soundboard, guild members on the map, professions, recipes and craft orders, gear inspect and a raid planner.
 
 Every module is its own addon: keep what you use and switch off the rest.
 
@@ -21,6 +21,12 @@ Every module is its own addon: keep what you use and switch off the rest.
 - Search every recipe in the guild, see who knows it and whisper them with one click
 - See who can pick a lock and at what skill
 - Sharing runs on its own: open each profession window once and styx keeps it up to date
+- **Craft orders:** search a recipe or drop an item, tick "I provide the materials" and add a tip. Guild members who know the recipe get a popup to accept or decline, and you see who took it
+- At the mailbox styx fills in the mail for you: materials to your crafter, or what you crafted to the requester. You click Send. `/styx orders` opens your orders
+- Crafters get a Craft button as soon as their bags hold the materials
+- Orders confirm themselves: mailing or trading the materials or the crafted item to the other player marks the order
+- Order history with a timeline. Crafters who got your materials and never delivered stay flagged until you get the item
+- Track any guild recipe in Blizzard's objective tracker, even ones you can't craft, to see what to farm or buy. Orders where you provide the materials are tracked until you send them
 
 ### styx Inspect
 - See what any guild member is wearing in a character window, with item levels

@@ -114,6 +114,36 @@ function UI.Toggle(parent, get, set)
 end
 
 ----------------------------------------------------------------------------------------------------
+-- Checkbox with its label (both clickable)
+----------------------------------------------------------------------------------------------------
+function UI.Checkbox(parent, text, get, set)
+    local checkbox = CreateFrame("Button", nil, parent)
+    checkbox.box = UI.Panel(checkbox, C.input)
+    checkbox.box:SetSize(18, 18)
+    checkbox.box:SetPoint("LEFT")
+    checkbox.check = UI.Icon(checkbox.box, "check", 14, C.white)
+    checkbox.check:SetPoint("CENTER")
+    checkbox.label = UI.Text(checkbox, text, 13, "medium", C.text)
+    checkbox.label:SetPoint("LEFT", checkbox.box, "RIGHT", 10, 0)
+    checkbox:SetSize(checkbox.label:GetStringWidth() + 28, 22)
+
+    function checkbox:Refresh()
+        local on = get() and true or false
+        self.box.bg:SetColorTexture(unpack(on and C.accent or C.input))
+        UI.SetBorderColor(self.box, on and C.accent or C.border)
+        self.check:SetShown(on)
+    end
+    checkbox:SetScript("OnClick", function(self)
+        set(not get())
+        self:Refresh()
+    end)
+    checkbox:SetScript("OnEnter", function(self) UI.SetBorderColor(self.box, C.accent) end)
+    checkbox:SetScript("OnLeave", function(self) self:Refresh() end)
+    checkbox:Refresh()
+    return checkbox
+end
+
+----------------------------------------------------------------------------------------------------
 -- Text input (also used as search box)
 ----------------------------------------------------------------------------------------------------
 function UI.Input(parent, placeholder, onChange, width, height, icon)

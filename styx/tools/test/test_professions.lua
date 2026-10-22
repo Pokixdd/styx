@@ -403,7 +403,7 @@ T.check("selecting a member lists their recipes for that profession", recipes an
 
 local tabKeys = {}
 for _, button in ipairs(page.tabs.buttons) do tabKeys[#tabKeys + 1] = button.key end
-T.check("no Lockpicking tab anymore", table.concat(tabKeys, ",") == "overview,recipes,mydata", table.concat(tabKeys, ","))
+T.check("no Lockpicking tab anymore", table.concat(tabKeys, ",") == "overview,recipes,orders,request,mydata", table.concat(tabKeys, ","))
 step("lockpicking in the overview list", function()
     page.tabs:Select("overview")
     overview:Select(LOCKPICKING)

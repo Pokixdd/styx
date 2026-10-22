@@ -8,7 +8,7 @@ them or only the ones you want.
 | `styx` | Core: the styx window, minimap button, guild roster and data sync. Required. |
 | `styx_soundboard` | `/sb` sounds for group, raid and nearby guild members, with distance volume and 3D direction. |
 | `styx_mapdots` | Guild members as class-colored dots on the world map. |
-| `styx_professions` | Professions, skill levels, recipes and lockpicking of every guild member. |
+| `styx_professions` | Professions, skill levels, recipes and lockpicking of every guild member, plus craft orders between styx users. |
 | `styx_inspect` | Inspect a guild member's gear from anywhere. |
 | `styx_raidplanner` | 10-man and 20-man raid teams with buff/debuff coverage and invites. Officers edit, everyone views. |
 

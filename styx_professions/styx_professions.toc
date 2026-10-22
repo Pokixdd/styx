@@ -1,6 +1,6 @@
 ## Interface: 16001, 120105, 120100
 ## Title: |cff2f7bffstyx|r Professions
-## Notes: See every guild member's professions, skill levels and recipes, and who can pick a lock.
+## Notes: See every guild member's professions, skill levels and recipes, who can pick a lock, and order crafts from each other.
 ## Author: styx
 ## Version: @project-version@
 ## Group: styx
@@ -13,8 +13,16 @@ Scan.lua
 Sync.lua
 Blizzard.lua
 Query.lua
+Orders.lua
+Track.lua
+Craft.lua
+Trade.lua
 UI\Common.lua
+UI\Toast.lua
 UI\Overview.lua
 UI\Recipes.lua
+UI\Orders.lua
+UI\NewOrder.lua
 UI\MyData.lua
 UI\Page.lua
+Mail.lua

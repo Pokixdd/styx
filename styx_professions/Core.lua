@@ -20,6 +20,10 @@ local PRUNE_AGE    = 90 * 24 * 60 * 60
 local defaults = {
     members = {},
     lockLevel = 1,
+    orders = {},
+    orderPopups = true,
+    orderTrack = true,
+    tracked = {},
 }
 
 local professionNames, professionIcons, recipeInfo = {}, {}, {}
@@ -72,6 +76,10 @@ end
 
 function ns.MyName()
     return UnitName("player")
+end
+
+function ns.SameName(a, b)
+    return type(a) == "string" and type(b) == "string" and strtrim(a):lower() == strtrim(b):lower()
 end
 
 function ns.Member(name, create)

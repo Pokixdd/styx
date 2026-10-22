@@ -4,7 +4,7 @@ local UI = styx.UI
 local C = UI.colors
 local L = styx.L
 
-local TAB_ORDER = { "overview", "recipes", "mydata" }
+local TAB_ORDER = { "overview", "recipes", "orders", "request", "mydata" }
 local page
 
 local function refresh()
@@ -20,6 +20,18 @@ function ns.ShowRecipes(member, prof)
     if not page then return end
     ns.pendingRecipes = { member = member, prof = prof }
     page.tabs:Select("recipes")
+end
+
+function ns.ShowOrders(key)
+    ns.pendingOrder = key
+    styx:OpenPage("professions")
+    page.tabs:Select("orders")
+end
+
+function ns.ShowNewOrder(recipeID)
+    ns.pendingNewOrder = recipeID
+    styx:OpenPage("professions")
+    page.tabs:Select("request")
 end
 
 local function build(p)
@@ -46,10 +58,12 @@ styx:RegisterPage({
     icon = "hammer",
     section = "Guild",
     order = 30,
-    description = L["See every guild member's professions, skill levels and recipes, and who can pick a lock."],
+    description = L["See every guild member's professions, skill levels and recipes, who can pick a lock, and order crafts from each other."],
     build = build,
     onShow = function()
         ns.Blizzard:Refresh()
         refresh()
     end,
 })
+
+styx:RegisterCommand("orders", function() ns.ShowOrders() end, L["craft orders"])

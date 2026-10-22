@@ -97,6 +97,17 @@ function Widgets.Whisper(name)
     if send then send(member and member.full or name, DEFAULT_CHAT_FRAME) end
 end
 
+function Widgets.TrackCheckbox(parent, text, get, set)
+    local checkbox = UI.Checkbox(parent, text, get, set)
+    checkbox:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(L["Shows the materials in your objective tracker with how many you have, for one craft."], 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    checkbox:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    return checkbox
+end
+
 function Widgets.Share()
     if ns.Sync:ShareNow() then
         styx:Print(L["Shared your professions with the guild."])
