@@ -17,7 +17,7 @@ local BORDER        = 1.5
 
 local defaults = { share = true, show = true, dotSize = 12 }
 
-local MapDots = { members = {}, stats = { sent = 0, recv = 0, recvSelf = 0, whispers = 0, skip = "-" } }
+local MapDots = { members = {}, stats = { sent = 0, recv = 0, whispers = 0, skip = "-" } }
 ns.MapDots = MapDots
 local pins = {}
 local db
@@ -41,17 +41,18 @@ function MapDots:Broadcast()
     stats.skip = "-"
     local _, class = UnitClass("player")
     local message = string.format("P|%d|%d|%d|%s", mapID, x * POSITION_SCALE + 0.5, y * POSITION_SCALE + 0.5, class or "")
-    C_ChatInfo.SendAddonMessage(PREFIX, message, "GUILD")
-    stats.sent = stats.sent + 1
+    if C_GuildInfo.CanSpeakInGuildChat() then
+        C_ChatInfo.SendAddonMessage(PREFIX, message, "GUILD")
+        stats.sent = stats.sent + 1
+        return
+    end
 
-    -- Guild ranks without "Guild Chat Speak" never echo our guild messages back: whisper known members instead.
-    if stats.sent >= 3 and stats.recvSelf == 0 then
-        local now = GetTime()
-        for _, member in pairs(self.members) do
-            if member.sender and now - member.t <= EXPIRE_AFTER then
-                C_ChatInfo.SendAddonMessage(PREFIX, message, "WHISPER", member.sender)
-                stats.whispers = stats.whispers + 1
-            end
+    -- Guild ranks without "Guild Chat Speak" can't reach the guild channel: whisper members seen lately instead.
+    local now = GetTime()
+    for _, member in pairs(self.members) do
+        if member.sender and now - member.t <= EXPIRE_AFTER then
+            C_ChatInfo.SendAddonMessage(PREFIX, message, "WHISPER", member.sender)
+            stats.whispers = stats.whispers + 1
         end
     end
 end
@@ -200,10 +201,7 @@ local function on_message(prefix, message, channel, sender)
     if channel ~= "GUILD" and channel ~= "WHISPER" then return end
     local name = styx.ShortName(sender)
     if not name then return end
-    if styx.IsSelf(sender) then
-        MapDots.stats.recvSelf = MapDots.stats.recvSelf + 1
-        return
-    end
+    if styx.IsSelf(sender) then return end
     MapDots.stats.recv = MapDots.stats.recv + 1
     local tag, mapID, x, y, class = strsplit("|", message)
     mapID, x, y = tonumber(mapID), tonumber(x), tonumber(y)

@@ -242,7 +242,12 @@ local function install_globals()
     G.max, G.min, G.floor, G.ceil, G.abs, G.random = math.max, math.min, math.floor, math.ceil, math.abs, math.random
     G.bit = G.bit or require("bit")
     G.Ambiguate = function(full) return (full:gsub("%-" .. env.player.realm .. "$", "")) end
-    G.UnitName = function(unit) if unit == "player" then return env.player.name end end
+    G.UnitName = function(unit) if unit == "player" then return env.player.name, env.player.surname end end
+    G.UnitNameUnmodified = G.UnitName
+    G.NameUtil = { GetFullNameWithoutRealm = function(firstName, surname)
+        if firstName and firstName ~= "" and surname and surname ~= "" then return firstName .. " " .. surname end
+        return firstName
+    end }
     G.UnitClass = function(unit) if unit == "player" then return env.player.class, env.player.class end end
     G.UnitLevel = function(unit) if unit == "player" then return env.player.level end return 0 end
     G.UnitGUID = function(unit) if unit == "player" then return "Player-1-000001" end end
@@ -265,7 +270,10 @@ local function install_globals()
         return m.name .. "-" .. env.player.realm, m.rank or "Member", m.rankIndex or 3, m.level or 60, m.class,
             m.zone or "Orgrimmar", m.note or "", "", m.online ~= false, 0, m.class
     end
-    G.C_GuildInfo = { GuildRoster = function() env.rosterRequested = (env.rosterRequested or 0) + 1 end }
+    G.C_GuildInfo = {
+        GuildRoster = function() env.rosterRequested = (env.rosterRequested or 0) + 1 end,
+        CanSpeakInGuildChat = function() return env.player.canSpeak ~= false end,
+    }
     G.C_ClassColor = { GetClassColor = function(class) local c = G.RAID_CLASS_COLORS[class] return c end }
     G.RAID_CLASS_COLORS = {}
     G.CLASS_ICON_TCOORDS = {}

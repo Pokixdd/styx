@@ -60,6 +60,12 @@ env.run(3)
 got = nil
 env.deliver("Me")
 T.check("own messages ignored", got == nil)
+env.player.surname = "Surname"
+styx.Comm:Send("ping", { text = "self" }, "GUILD")
+env.run(3)
+env.deliver("Me Surname")
+T.check("own messages ignored with a Forever surname", got == nil)
+env.player.surname = nil
 local home = styx:OpenPage("home")
 T.check("home lists styx users", home.users.data[1] and home.users.data[1].name == "Bob")
 

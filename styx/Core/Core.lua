@@ -57,9 +57,14 @@ function styx.ShortName(full)
     return Ambiguate(full, "none")
 end
 
+-- WoW Forever names are "First Surname" (UnitName returns the surname second): others know you by the full name.
+function styx.PlayerName()
+    return NameUtil.GetFullNameWithoutRealm(UnitNameUnmodified("player"))
+end
+
 function styx.IsSelf(name)
     local short = styx.ShortName(name)
-    return short ~= nil and short == UnitName("player")
+    return short ~= nil and short == styx.PlayerName()
 end
 
 function styx.ClassColor(class)

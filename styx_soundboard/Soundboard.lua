@@ -60,7 +60,7 @@ local function short_name(full)
 end
 
 local function is_self(sender)
-    local me = UnitName("player")
+    local me = styx.PlayerName()
     local s = short_name(sender)
     return s ~= nil and (s == me or sender == me)
 end
@@ -271,7 +271,7 @@ local function send_default(sound)
     dbg_print("sende " .. key .. " in " .. chat_type)
     local sent
     if chat_type == "WHISPER" then
-        sent = send_addon_message(key, chat_type, UnitName("player"))
+        sent = send_addon_message(key, chat_type, styx.PlayerName())
     else
         -- Gruppe/Raid: mit Position, damit die Lautstaerke nach Entfernung abgestuft wird
         sent = send_addon_message(build_payload(GROUP_PROTO, key), chat_type)

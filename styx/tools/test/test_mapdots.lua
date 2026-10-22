@@ -128,5 +128,32 @@ env.run(20)
 page:RefreshList()
 T.check("stale members expire", #page.list.data == 0, #page.list.data)
 
+env.player.surname = "Surname"
+SlashCmdList.STYXMAPDOTS("share")
+env.sent = {}
+env.run(5)
+env.deliver("Me Surname")
+page:RefreshList()
+T.check("Forever surname: our own echo is not a guild member", #page.list.data == 0, #page.list.data)
+env.sent = { { prefix = "GMD1", msg = "P|1411|6000|3000|WARRIOR", chat = "GUILD" } }
+env.deliver("Bob Builder")
+env.run(13)
+local whispers = 0
+for _, m in ipairs(env.sent) do if m.chat == "WHISPER" then whispers = whispers + 1 end end
+T.check("rank may speak in guild chat: guild broadcasts only, no whispers", whispers == 0, whispers)
+
+env.player.canSpeak = false
+env.sent = { { prefix = "GMD1", msg = "P|1411|6000|3000|WARRIOR", chat = "GUILD" } }
+env.deliver("Bob Builder")
+env.run(4.5)
+local guildSends, targets = 0, {}
+for _, m in ipairs(env.sent) do
+    if m.chat == "GUILD" then guildSends = guildSends + 1 end
+    if m.chat == "WHISPER" then targets[#targets + 1] = m.target end
+end
+T.check("rank can't speak in guild chat: whispers members seen lately instead",
+    guildSends == 0 and #targets == 1 and targets[1] == "Bob Builder-MyRealm", guildSends .. " / " .. table.concat(targets, ","))
+env.player.canSpeak, env.player.surname = nil, nil
+
 env.check_layout(T)
 T.done()

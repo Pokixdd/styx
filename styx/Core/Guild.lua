@@ -33,7 +33,7 @@ end
 -- so data signed by officers who are offline can still be checked.
 function Guild:LearnRanks()
     local ranks = styx.db.officerRanks
-    local me = self.members[UnitName("player")]
+    local me = self.members[styx.PlayerName()]
     if me then ranks[me.rankIndex] = self:IsSelfOfficer() and true or false end
     for name, info in pairs(self.users) do
         local member = self.members[name]

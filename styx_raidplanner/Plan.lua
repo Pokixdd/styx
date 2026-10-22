@@ -43,7 +43,7 @@ end
 
 function Plan:Edited()
     local plan = self.db.plan
-    plan.updated, plan.by = GetServerTime(), UnitName("player")
+    plan.updated, plan.by = GetServerTime(), styx.PlayerName()
     ns.Sync:Edited()
     self:Changed()
 end
