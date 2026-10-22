@@ -253,16 +253,64 @@ env.sent = {}
 Inspect:Open("Dan")
 T.check("online member without known styx is still asked", last_sent("inspect.request").target == "Dan" and frame.loading)
 env.run(6)
-T.check("timeout message when nobody answers", frame.status:GetText() == TIMEOUT_TEXT and Inspect:State("Dan") == "failed", frame.status:GetText())
+local ask = last_sent("inspect.ask")
+T.check("no reply: the guild is asked for a copy", ask and ask.channel == "GUILD" and ask.payload.name == "Dan" and ask.payload.time == 0
+    and frame.status:GetText() == "Asking the guild for Dan's latest gear...", frame.status:GetText())
+env.run(6)
+T.check("timeout message when nobody has a copy either", frame.status:GetText() == TIMEOUT_TEXT and Inspect:State("Dan") == "failed", frame.status:GetText())
 
 local requests = count_sent("inspect.request")
 Inspect:Open("Ann")
-T.check("offline member is not whispered", count_sent("inspect.request") == requests and frame.status:GetText() == "offline", frame.status:GetText())
+T.check("offline member is not whispered, the guild is asked instead", count_sent("inspect.request") == requests
+    and last_sent("inspect.ask").payload.name == "Ann" and frame.loading)
+env.run(6)
+T.check("offline once nobody has a copy", frame.status:GetText() == "offline", frame.status:GetText())
 
 Inspect:Open("Bob")
 T.check("cached gear shown while asking again", frame.slots[1].link == gear.player[1] and frame.loading and frame.stamp:GetText() ~= "")
 env.run(6)
+T.check("the guild is asked for anything newer than my copy", last_sent("inspect.ask").payload.time == styx_inspectDB.cache.Bob.time)
+env.run(6)
 T.check("cached gear kept after a timeout", frame.slots[1].link == gear.player[1] and frame.status:GetText() == TIMEOUT_TEXT)
+env.sent = {}
+
+----------------------------------------------------------------------------------------------------
+-- Copies shared by other guild members
+----------------------------------------------------------------------------------------------------
+local askHandler, shareHandler = styx.Comm.handlers["inspect.ask"], styx.Comm.handlers["inspect.share"]
+local annGear = { items = { [3] = gear.target[3], [16] = gear.target[16] }, level = 58, class = "PRIEST", time = time() - 600 }
+Inspect:Open("Ann")
+shareHandler({ name = "Ann", data = annGear }, "Bob")
+T.check("a copy shared by Bob fills the window", styx_inspectDB.cache.Ann and styx_inspectDB.cache.Ann.time == annGear.time
+    and frame.slots[16].link == gear.target[16] and not frame.loading and frame.stamp:GetText() ~= "", frame.status:GetText())
+shareHandler({ name = "Ann", data = { items = { [1] = gear.player[1] }, time = annGear.time - 60 } }, "Dan")
+shareHandler({ name = "Ann", data = { items = { [1] = gear.player[1] } } }, "Dan")
+T.check("older or undated copies are ignored", styx_inspectDB.cache.Ann.items[1] == nil and styx_inspectDB.cache.Ann.time == annGear.time)
+
+local shares = count_sent("inspect.share")
+askHandler({ name = "Ann", time = 0 }, "Eve")
+env.run(2.5)
+local shared = last_sent("inspect.share")
+T.check("my newer copy is shared on the guild channel", count_sent("inspect.share") == shares + 1 and shared.channel == "GUILD"
+    and shared.payload.name == "Ann" and shared.payload.data.time == annGear.time and shared.payload.data.items[16] == gear.target[16])
+askHandler({ name = "Ann", time = annGear.time }, "Eve")
+env.run(2.5)
+T.check("no answer when the asker's copy is as new", count_sent("inspect.share") == shares + 1)
+askHandler({ name = "Ann", time = 0 }, "Eve")
+shareHandler({ name = "Ann", data = annGear }, "Dan")
+env.run(2.5)
+T.check("someone else answering first keeps me quiet", count_sent("inspect.share") == shares + 1)
+askHandler({ name = "Me", time = 0 }, "Eve")
+env.run(2.5)
+shared = last_sent("inspect.share")
+T.check("asked about myself: I answer with my current gear", count_sent("inspect.share") == shares + 2 and shared.payload.name == "Me"
+    and shared.payload.data.items[1] == gear.player[1])
+askHandler({ name = "Nobody", time = 0 }, "Eve")
+askHandler({ name = string.rep("x", 99), time = 0 }, "Eve")
+askHandler({ name = "Ann", time = 0 / 0 }, "Eve")
+askHandler("garbage", "Eve")
+env.run(2.5)
+T.check("unknown players and malformed asks get no answer", count_sent("inspect.share") == shares + 2)
 env.sent = {}
 
 requests = count_sent("inspect.request")
@@ -304,7 +352,9 @@ CID.name, CID.level = "Cid", 58
 
 CID.near = false
 Inspect:OpenUnit("target")
-T.check("out of range target without styx fails right away", frame.status:GetText() == "not in inspect range and not using styx", frame.status:GetText())
+T.check("out of range target without styx: the guild is asked", frame.status:GetText() == "Asking the guild for Cid's latest gear...", frame.status:GetText())
+env.run(6)
+T.check("then it says why", frame.status:GetText() == "not in inspect range and not using styx", frame.status:GetText())
 CID.near = true
 units.target = nil
 Inspect:OpenUnit("target")
@@ -332,7 +382,7 @@ page.search:SetText("bo")
 page.list.rows[1]:Click()
 T.check("clicking a member opens the window", frame:IsShown() and frame.player == "Bob" and last_sent("inspect.request").target == "Bob")
 page.search:SetText("")
-env.run(6)
+env.run(11)
 
 local inspections = #notified
 page.target:Click()
@@ -344,7 +394,7 @@ page.target:Click()
 T.check("Inspect Target asks styx users over styx", count_sent("inspect.request") == requests + 1 and last_sent("inspect.request").target == "Bob"
     and #notified == inspections + 1 and frame.model:IsShown())
 units.target = CID
-env.run(6)
+env.run(11)
 
 ----------------------------------------------------------------------------------------------------
 -- Slash command and unit menus
@@ -352,7 +402,7 @@ env.run(6)
 requests = count_sent("inspect.request")
 SlashCmdList.STYX("inspect Bob")
 T.check("/styx inspect Bob", frame:IsShown() and frame.player == "Bob" and count_sent("inspect.request") == requests + 1)
-env.run(6)
+env.run(11)
 SlashCmdList.STYX("inspect bob")
 T.check("/styx inspect matches names without case", frame.player == "Bob" and count_sent("inspect.request") == requests + 2)
 inspections = #notified

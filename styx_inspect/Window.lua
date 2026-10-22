@@ -22,6 +22,11 @@ local ROTATE_SPEED      = 0.012
 local ITEM_RENDER_DELAY = 0.2
 local FEMALE            = 3
 local SEPARATOR         = "  ·  "
+local PENDING_TEXT      = {
+    unit = L["Inspecting %s..."],
+    styx = L["Asking %s for their gear..."],
+    guild = L["Asking the guild for %s's latest gear..."],
+}
 
 local GetItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
 local GetItemLevel       = (C_Item and C_Item.GetDetailedItemLevelInfo) or GetDetailedItemLevelInfo
@@ -302,8 +307,7 @@ local function render_status(f, name, data)
     f.statusIcon:SetRotation(0)
     if f.loading then
         set_icon(f.statusIcon, "refresh-cw", C.accent)
-        local text = detail == "unit" and L["Inspecting %s..."] or L["Asking %s for their gear..."]
-        f.status:SetText(string.format(text, name))
+        f.status:SetText(string.format(PENDING_TEXT[detail] or PENDING_TEXT.styx, name))
         f.status:SetTextColor(unpack(C.muted))
     elseif state == "failed" then
         set_icon(f.statusIcon, "info", C.warn)

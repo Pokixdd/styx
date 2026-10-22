@@ -9,6 +9,9 @@ local READ_RETRY_DELAY   = 0.5
 local INSPECT_DISTANCE   = 1
 local MAX_LINK_LENGTH    = 512
 local MAX_TEXT_LENGTH    = 64
+local MAX_NAME_LENGTH    = 48
+local SHARE_MIN          = 0.5
+local SHARE_MAX          = 2
 local EMPTY_SLOT_TEXTURE = "Interface\\PaperDoll\\UI-Backpack-EmptySlot"
 
 local FAIL_TIMEOUT        = L["no reply — they may be offline or not using styx"]
@@ -43,6 +46,8 @@ local LAYOUT = {
 -- inspect.request payload: {}
 -- inspect.reply payload: { items = { [invSlot] = itemLink }, ilvl, level, class, className, race, raceFile, sex,
 --     spec, specName, rank, time = GetServerTime() when the gear was read }
+-- inspect.ask (GUILD) payload: { name, time = the asker's copy or 0 }: members with a newer copy of that gear answer
+-- inspect.share (GUILD) payload: { name, data = an inspect.reply payload }: the first answer silences the others
 local FIELDS = {
     ilvl = "number", level = "number", sex = "number", spec = "number", time = "number",
     class = "string", className = "string", race = "string", raceFile = "string", specName = "string", rank = "string",
@@ -55,7 +60,7 @@ styx.Inspect = Inspect
 
 local server_time = GetServerTime or time
 local query
-local answered = {}
+local answered, shares = {}, {}
 
 ----------------------------------------------------------------------------------------------------
 -- Slots
@@ -219,6 +224,11 @@ local function sanitize(payload)
     return data
 end
 
+local function clean_name(value)
+    if type(value) ~= "string" or value == "" or #value > MAX_NAME_LENGTH or value:find("[%c|]") then return nil end
+    return value
+end
+
 ----------------------------------------------------------------------------------------------------
 -- Results
 ----------------------------------------------------------------------------------------------------
@@ -292,7 +302,7 @@ local function read_query(current)
     if query ~= current then return end
     if readable(UnitGUID(current.unit)) ~= current.guid then
         end_query()
-        Inspect:Fail(current.name, FAIL_INSPECT)
+        Inspect:AskGuild(current.name, FAIL_INSPECT)
         return
     end
     local data, missing = read_unit(current.unit)
@@ -306,21 +316,30 @@ local function read_query(current)
 end
 
 function Inspect:Ask(name)
-    start(name, "styx", function() Inspect:Fail(name, FAIL_TIMEOUT) end)
+    start(name, "styx", function() Inspect:AskGuild(name, FAIL_TIMEOUT) end)
     styx.Comm:Whisper(name, "inspect.request", {})
+end
+
+-- No fresh gear from the player themselves: guild members holding a newer copy share it.
+function Inspect:AskGuild(name, reason)
+    local cached = self:Get(name)
+    start(name, "guild", function() Inspect:Fail(name, reason) end)
+    if not styx.Comm:Send("inspect.ask", { name = name, time = cached and cached.time or 0 }, "GUILD") then
+        self:Fail(name, reason)
+    end
 end
 
 function Inspect:InspectUnit(name, unit)
     local guid = readable(UnitGUID(unit))
     if not guid then
-        self:Fail(name, FAIL_RANGE)
+        self:AskGuild(name, FAIL_RANGE)
         return
     end
     local current = { name = name, unit = unit, guid = guid, tries = 0 }
     query = current
     start(name, "unit", function()
         if query == current then end_query() end
-        Inspect:Fail(name, FAIL_INSPECT)
+        Inspect:AskGuild(name, FAIL_INSPECT)
     end)
     NotifyInspect(unit)
 end
@@ -338,7 +357,7 @@ function Inspect:Request(name, unit)
     elseif how == "unit" then
         self:InspectUnit(name, unit)
     else
-        self:Fail(name, reason)
+        self:AskGuild(name, reason)
     end
 end
 
@@ -370,6 +389,33 @@ end)
 styx.Comm:On("inspect.reply", function(payload, sender)
     local data = sender and sanitize(payload)
     if data then Inspect:Store(sender, data) end
+end)
+
+styx.Comm:On("inspect.ask", function(payload, sender)
+    local name = type(payload) == "table" and clean_name(payload.name)
+    if not (name and sender) or not valid_field(payload.time, "number") or shares[name] then return end
+    local data = styx.IsSelf(name) and Inspect:Collect() or Inspect:Get(name)
+    if not (data and valid_field(data.time, "number") and data.time > payload.time) then return end
+    local delay = SHARE_MIN + math.random() * (SHARE_MAX - SHARE_MIN)
+    shares[name] = { time = data.time, timer = C_Timer.NewTimer(delay, function()
+        shares[name] = nil
+        styx.Comm:Send("inspect.share", { name = name, data = data }, "GUILD", nil, "BULK")
+    end) }
+end)
+
+styx.Comm:On("inspect.share", function(payload)
+    local name = type(payload) == "table" and clean_name(payload.name)
+    local shared = name and type(payload.data) == "table" and valid_field(payload.data.time, "number") and payload.data
+    local data = shared and sanitize(shared)
+    if not data then return end
+    local share = shares[name]
+    if share and share.time <= data.time then
+        share.timer:Cancel()
+        shares[name] = nil
+    end
+    local cached = Inspect:Get(name)
+    if styx.IsSelf(name) or (cached and valid_field(cached.time, "number") and cached.time >= data.time) then return end
+    Inspect:Store(name, data)
 end)
 
 styx:On("INSPECT_READY", function(guid)
