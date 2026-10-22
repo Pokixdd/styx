@@ -22,8 +22,18 @@ styx:RegisterPage({
 
         settings:Header(L["Playback"])
         settings:Toggle(L["Mute"], api.is_muted, api.set_muted, L["Stops playing and sending sounds."])
+        settings:Slider(L["Volume"], 0, 100, 5, function() return db.volume * 100 end,
+            function(value) db.volume = value / 100 end,
+            function(value) return FormatPercentage(value / 100, true) end,
+            L["Separate from your Dialog volume: the game's Dialog channel is set to this only while a sound plays. If Dialog is turned off in the game's sound settings, sounds play at your Master volume instead."])
         settings:Toggle(L["Volume by distance"], function() return db.distance_volume end, api.set_distance_volume,
-            L["Sounds from far away are quieter. Uses your Dialog volume as the soundboard volume."])
+            string.format(L["Sounds get quieter with distance, down to %s of your volume at %d yards and beyond."],
+                FormatPercentage(api.far_volume, true), api.guild_range))
+        settings:Dropdown(L["Distance fade"], {
+            { value = "smooth", text = L["Smooth scaling"] },
+            { value = "realistic", text = L["Realistic"] },
+        }, function() return db.distance_curve end, function(value) db.distance_curve = value end,
+            L["Smooth scaling: every yard takes off the same percentage points. Realistic: every yard sounds like the same step quieter, the way ears hear it."])
 
         settings:Header(L["Guild"])
         settings:Toggle(L["Hear guild sounds"], function() return db.guild_enabled end,

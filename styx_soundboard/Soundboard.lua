@@ -19,15 +19,13 @@ local GUILD_RANGE          = 100       -- Yards, fest
 
 local player_cooldown  = {}
 local sound_cooldown   = {}
-local current_duration = 0
-local current_start    = 0
 local own_sent_at      = nil
 local own_chat_type    = nil
 local muted            = false
 local statusBar        = nil
 local mainFrame        = nil
 local db               = nil
-local restore_volume   -- forward (Lautstaerke-Abschnitt)
+local stop_sounds      -- forward (Lautstaerke-Abschnitt)
 local run_diagnose     -- forward (/sb test)
 local run_direction_test
 local chat_choice
@@ -103,6 +101,7 @@ local defaults = {
     muted = false,
     guild_enabled = true,  -- Gilden-Sounds empfangen
     distance_volume = true, -- Lautstaerke abhaengig von der Entfernung
+    distance_curve = "realistic", -- "realistic" (gleiche dB-Schritte) oder "smooth" (gleiche Prozentpunkte)
     position = { point = "CENTER", relativeTo = "UIParent", relativePoint = "CENTER", xOffset = 0, yOffset = 0 },
     size = { height = 460, width = 340 },
     favourites = {}
@@ -302,6 +301,12 @@ end
 local updateMuteButtons -- wird im UI gesetzt
 local refresh_favourites
 
+local function set_muted(value)
+    muted, db.muted = value, value
+    if value then stop_sounds() end
+    if updateMuteButtons then updateMuteButtons() end
+end
+
 SLASH_SB1 = "/sb"
 SLASH_SB2 = "/soundboard"
 SlashCmdList["SB"] = function(input)
@@ -324,12 +329,10 @@ SlashCmdList["SB"] = function(input)
         if refresh_favourites then refresh_favourites() end
         sb_print("Favoriten zurueckgesetzt.")
     elseif cmd == "mute" then
-        muted = true; db.muted = true
-        if updateMuteButtons then updateMuteButtons() end
+        set_muted(true)
         sb_print("Stumm.")
     elseif cmd == "unmute" then
-        muted = false; db.muted = false
-        if updateMuteButtons then updateMuteButtons() end
+        set_muted(false)
         sb_print("Ton an.")
     elseif cmd == "guild" then
         local v = rest:lower()
@@ -344,7 +347,6 @@ SlashCmdList["SB"] = function(input)
         if v == "on" then db.distance_volume = true
         elseif v == "off" then db.distance_volume = false
         else db.distance_volume = not db.distance_volume end
-        if not db.distance_volume then restore_volume() end
         sb_print("Lautstaerke nach Entfernung: " .. (db.distance_volume and "an" or "aus"))
     elseif cmd == "3d" then
         run_direction_test((rest:gsub("^[Tt][Ee][Ss][Tt]%s*", "")))
@@ -406,8 +408,11 @@ local function variant_path(path, n)
 end
 
 local function play_file(path, variant, channel)
-    if variant and PlaySoundFile(variant_path(path, variant), channel) then return end
-    PlaySoundFile(path, channel)
+    if variant then
+        local will_play, handle = PlaySoundFile(variant_path(path, variant), channel)
+        if will_play then return will_play, handle end
+    end
+    return PlaySoundFile(path, channel)
 end
 
 local function sound_source(sender, inst, sx, sy)
@@ -475,90 +480,141 @@ run_direction_test = function(rest)
     end
 end
 
-----------------------------LAUTSTAERKE NACH ENTFERNUNG----------------------------
--- Alle Sounds laufen ueber den Kanal "Dialog" (Dialog-Lautstaerke = Soundboard-Regler).
--- Wird ausschliesslich beim EMPFAENGER angewendet: fuer entfernte Gilden-Sounds senkt
--- er kurz seine eigene Dialog-Lautstaerke. Ist "Dialog" deaktiviert -> Master, volle Lautstaerke.
---   0-20 Yards = 90 %, 40 = 70 %, 60 = 50 %, 80 = 30 %, 100+ = 10 % (linear dazwischen)
-local VOL_FULL_DIST, VOL_MIN_DIST = 20, GUILD_RANGE
-local VOL_NEAR, VOL_MIN = 0.9, 0.1
+----------------------------LAUTSTAERKE----------------------------
+-- Alle Sounds laufen ueber den Kanal "Dialog". Solange einer laeuft, steht die Dialog-Lautstaerke auf der
+-- Soundboard-Lautstaerke (mit "Lautstaerke nach Entfernung" abgestuft und live nachgefuehrt), danach kommt
+-- der eigene Wert zurueck. Der wird nur gemerkt, wenn gerade nichts uebersteuert ist, und liegt in der DB,
+-- damit Logout bzw. der naechste Login ihn zuruecksetzen. Aendert der Spieler Dialog selbst, gilt sein Wert.
+-- Ist "Dialog" deaktiviert -> Master, ungeregelt.
+-- Abstufung von 0 Yards (100 %) bis 100+ Yards (1 % der Soundboard-Lautstaerke), waehlbar:
+--   realistic: pro Yard derselbe Faktor (gleiche dB-Schritte, so hoert das Ohr) 20 = 40 %, 40 = 16 %, 60 = 6 %, 80 = 2.5 %
+--   smooth:    pro Yard dieselben Prozentpunkte                                 20 = 80 %, 40 = 60 %, 60 = 41 %, 80 = 21 %
+local VOL_MIN_DIST = GUILD_RANGE
+local VOL_NEAR, VOL_MIN = 1, 0.01
 local VOLUME_CVAR, ENABLE_CVAR, SOUND_CHANNEL = "Sound_DialogVolume", "Sound_EnableDialog", "Dialog"
+local VOLUME_TOLERANCE = 0.01 -- relativ: 1 % Abweichung ist unhoerbar, auch bei sehr leisen Werten
+local END_SLACK        = 1.2 -- die Dauer in sounds.lua ist abgerundet, die echte Laenge bis zu 1 s laenger
+local HANDLE_SLACK     = 3   -- Notbremse, falls IsPlaying nie false meldet
+local LIVE_INTERVAL    = 0.2
+local IsPlaying = C_Sound and C_Sound.IsPlaying
 
-local function volume_for_distance(dist)
-    if not dist or dist <= VOL_FULL_DIST then return VOL_NEAR end
-    if dist >= VOL_MIN_DIST then return VOL_MIN end
-    return VOL_NEAR - (dist - VOL_FULL_DIST) / (VOL_MIN_DIST - VOL_FULL_DIST) * (VOL_NEAR - VOL_MIN)
-end
-
-local restore_token = 0
+local playing = {} -- laufende Soundboard-Sounds: { handle, started, duration, seen }
+local live_src, live_factor, live_next = nil, 1, 0
 local volume_warned = false
 
--- urspruengliche Lautstaerke zuruecksetzen (auch nach Absturz beim naechsten Login)
-restore_volume = function()
-    if db and db.saved_dialog_volume ~= nil then
+local function volume_for_distance(dist)
+    if not dist then return VOL_NEAR end
+    local t = math.min(dist / VOL_MIN_DIST, 1)
+    if db.distance_curve == "smooth" then return VOL_NEAR + (VOL_MIN - VOL_NEAR) * t end
+    return VOL_NEAR * (VOL_MIN / VOL_NEAR) ^ t
+end
+
+local function dialog_volume()
+    return tonumber(get_cvar(VOLUME_CVAR))
+end
+
+local function changed_by_user()
+    local now, applied = dialog_volume(), db.applied_dialog_volume
+    return applied ~= nil and now ~= nil and math.abs(now - applied) > applied * VOLUME_TOLERANCE
+end
+
+local function restore_volume()
+    if not (db and db.saved_dialog_volume) then return end
+    if not changed_by_user() then
         set_cvar(VOLUME_CVAR, db.saved_dialog_volume)
         dbg_print("Dialog-Lautstaerke zurueckgesetzt auf " .. tostring(db.saved_dialog_volume))
-        db.saved_dialog_volume = nil
     end
+    db.saved_dialog_volume, db.applied_dialog_volume = nil, nil
 end
 
--- Spielt einen Sound mit Lautstaerke-Faktor 0..1 ab.
-local function play_with_volume(path, factor, duration, variant)
-    -- "Dialog" deaktiviert -> Fallback auf Master (ohne Abstufung), sonst hoert man nichts
-    if get_cvar(ENABLE_CVAR) == "0" then
-        restore_volume()
-        play_file(path, variant, "Master")
-        return
-    end
+local function target_volume()
+    if not db.distance_volume then return db.volume end
+    local dist = distance_to(live_src)
+    return db.volume * (dist and volume_for_distance(dist) or live_factor)
+end
 
-    -- volle Lautstaerke: ueber "Dialog" mit der eigenen, unveraenderten Dialog-Lautstaerke
-    if not db.distance_volume or factor >= 0.999 then
-        restore_token = restore_token + 1 -- ausstehende Ruecksetzung ist damit erledigt
-        restore_volume()
-        play_file(path, variant, SOUND_CHANNEL)
-        return
-    end
-
-    -- Originalwert merken (nur einmal, falls schon ein Sound mit reduzierter Lautstaerke laeuft)
-    if db.saved_dialog_volume == nil then
-        db.saved_dialog_volume = tonumber(get_cvar(VOLUME_CVAR)) or 1
-    end
-    local target = db.saved_dialog_volume * factor
-    if not set_cvar(VOLUME_CVAR, string.format("%.3f", target)) then
-        restore_volume()
-        play_file(path, variant, SOUND_CHANNEL)
-        return
-    end
-    local now = tonumber(get_cvar(VOLUME_CVAR))
-    if not now or math.abs(now - target) > 0.01 then
-        if not volume_warned then
+local function apply_volume(target)
+    local now = dialog_volume()
+    if now and math.abs(now - target) > target * VOLUME_TOLERANCE then
+        set_cvar(VOLUME_CVAR, string.format("%.5f", target))
+        now = dialog_volume()
+        dbg_print(string.format("Dialog-Lautstaerke %.4f (gelesen %s)", target, tostring(now)))
+        if not volume_warned and (not now or math.abs(now - target) > target * VOLUME_TOLERANCE) then
             volume_warned = true
             sb_print("Hinweis: Die Dialog-Lautstaerke liess sich nicht aendern (Soll " ..
-                string.format("%.2f", target) .. ", Ist " .. tostring(now) .. "). Sound laeuft mit voller Lautstaerke.")
+                string.format("%.4f", target) .. ", Ist " .. tostring(now) .. "). Sound laeuft mit deiner Dialog-Lautstaerke.")
         end
     end
-    dbg_print(string.format("Lautstaerke %d %% (Dialog %.2f, gelesen %s)", math.floor(factor * 100 + 0.5), target, tostring(now)))
-    play_file(path, variant, SOUND_CHANNEL)
-
-    restore_token = restore_token + 1
-    local my_token = restore_token
-    C_Timer.After((duration or 2) + 0.7, function()
-        if my_token == restore_token then restore_volume() end
-    end)
+    db.applied_dialog_volume = now
 end
 
-local LIVE_INTERVAL = 0.2
-local live_src, live_next = nil, 0
-
-local function update_live_volume()
-    if not live_src or not db.saved_dialog_volume or GetTime() < live_next then return end
-    live_next = GetTime() + LIVE_INTERVAL
-    local dist = distance_to(live_src)
-    if not dist then return end
-    local target = db.saved_dialog_volume * volume_for_distance(dist)
-    if math.abs((tonumber(get_cvar(VOLUME_CVAR)) or target) - target) > 0.005 then
-        set_cvar(VOLUME_CVAR, string.format("%.3f", target))
+local function begin_override(factor, src)
+    if db.saved_dialog_volume == nil or changed_by_user() then
+        db.saved_dialog_volume, db.applied_dialog_volume = dialog_volume(), nil
     end
+    if db.saved_dialog_volume == nil then return end
+    live_src, live_factor = src, factor
+    apply_volume(target_volume())
+end
+
+-- Ende per Sound-Handle, aber nur, wenn es vorher schon "spielt" gemeldet hat; sonst nach der Dauer.
+local function sound_finished(sound, now)
+    if sound.handle and IsPlaying then
+        if IsPlaying(sound.handle) then
+            sound.seen = true
+        elseif sound.seen then
+            return true
+        end
+    end
+    return now >= sound.started + sound.duration + (sound.seen and HANDLE_SLACK or END_SLACK)
+end
+
+local function check_playing()
+    local now = GetTime()
+    for i = #playing, 1, -1 do
+        if sound_finished(playing[i], now) then table.remove(playing, i) end
+    end
+    if #playing == 0 then restore_volume() end
+end
+
+-- Der Timer setzt auch dann zurueck, wenn OnUpdate ausfaellt.
+local function track(handle, duration)
+    local sound = { handle = handle, started = GetTime(), duration = duration or 2 }
+    playing[#playing + 1] = sound
+    C_Timer.After(sound.duration + ((handle and IsPlaying) and HANDLE_SLACK or END_SLACK), check_playing)
+end
+
+stop_sounds = function()
+    for _, sound in ipairs(playing) do
+        if sound.handle then StopSound(sound.handle) end
+    end
+    wipe(playing)
+    restore_volume()
+end
+
+-- Spielt einen Sound mit Lautstaerke-Faktor 0..1 (Entfernung) ab.
+local function play_with_volume(path, factor, duration, variant, src)
+    if db.volume <= 0 then return end
+    -- "Dialog" deaktiviert -> Fallback auf Master (ungeregelt), sonst hoert man nichts
+    local channel = get_cvar(ENABLE_CVAR) == "0" and "Master" or SOUND_CHANNEL
+    if channel == SOUND_CHANNEL then begin_override(factor, src) end
+    local ok, will_play, handle = pcall(play_file, path, variant, channel)
+    if ok and will_play then track(handle, duration) end
+    check_playing()
+    if not ok then geterrorhandler()(will_play) end
+end
+
+local function update_volume()
+    if not db or GetTime() < live_next then return end
+    live_next = GetTime() + LIVE_INTERVAL
+    check_playing()
+    if db.saved_dialog_volume == nil then return end
+    if changed_by_user() then
+        dbg_print("Dialog-Lautstaerke von Hand geaendert, bleibt so")
+        db.saved_dialog_volume, db.applied_dialog_volume = nil, nil
+        return
+    end
+    apply_volume(target_volume())
 end
 
 run_diagnose = function(rest)
@@ -568,7 +624,8 @@ run_diagnose = function(rest)
     print("  Version: " .. tostring(meta and meta(ADDON_NAME, "Version") or "?"))
     print("  Position: " .. (x and string.format("x=%.1f y=%.1f instanceID=%s", x, y, tostring(inst)) or "NICHT verfuegbar -> keine Abstufung moeglich"))
     print("  Gruppe: " .. (IsInGroup() and "ja (/sb geht an die Gruppe)" or "nein (/sb geht an die Gilde)"))
-    print("  Dialog aktiviert: " .. tostring(get_cvar(ENABLE_CVAR)) .. ", Dialog-Lautstaerke: " .. tostring(get_cvar(VOLUME_CVAR)))
+    print("  Dialog aktiviert: " .. tostring(get_cvar(ENABLE_CVAR)) .. ", Dialog-Lautstaerke: " .. tostring(get_cvar(VOLUME_CVAR)) ..
+        ", Soundboard-Lautstaerke: " .. FormatPercentage(db.volume, true))
     print("  Lautstaerke nach Entfernung: " .. (db.distance_volume and "an" or "aus") .. ", Reichweite: " .. GUILD_RANGE)
     local facing = GetPlayerFacing and GetPlayerFacing()
     print("  Richtung: Blickrichtung " ..
@@ -661,7 +718,7 @@ local function on_addon_message(prefix, message, chat_type, sender)
                 volume = volume_for_distance(dist)
                 dbg_print(string.format("Gruppe: Distanz %.1f Yards -> %d %%", dist, math.floor(volume * 100 + 0.5)))
             else
-                dbg_print("Gruppe: keine Positionsdaten (Instanz?) -> 90 %")
+                dbg_print("Gruppe: keine Positionsdaten (Instanz?) -> volle Lautstaerke")
             end
         else
             sender = "player"
@@ -709,6 +766,7 @@ recvFrame:SetScript("OnEvent", function(self, event, ...)
         if not db then init_db() end
         migrate_xsoundboard()
         restore_volume() -- falls beim letzten Mal waehrend eines Sounds abgestuerzt
+        db.volume = db.volume or dialog_volume() or tonumber(C_CVar.GetCVarDefault(VOLUME_CVAR))
         C_ChatInfo.RegisterAddonMessagePrefix(addon_message_prefix)
         local ok, err = pcall(createMenu)
         if not ok then sb_print("UI-Fehler: " .. tostring(err)) end
@@ -731,9 +789,8 @@ end)
 ----------------------------PLAYBACK----------------------------
 local everyFrame = CreateFrame("Frame")
 everyFrame:SetScript("OnUpdate", function()
-    update_live_volume()
-    if sound_queue.first > sound_queue.last then return end
-    if GetTime() - current_start < current_duration then return end
+    update_volume()
+    if sound_queue.first > sound_queue.last or #playing > 0 then return end
 
     local entry = List.popleft(sound_queue)
     local sound_file = entry and sound_dict[entry.sound]
@@ -741,12 +798,9 @@ everyFrame:SetScript("OnUpdate", function()
     dbg_print("spiele " .. entry.sound)
     if not muted then
         local dist = distance_to(entry.src)
-        live_src = entry.src
         play_with_volume(sound_file.path, dist and volume_for_distance(dist) or entry.volume, sound_file.duration,
-            entry.variant or pick_variant(entry.src))
+            entry.variant or pick_variant(entry.src), entry.src)
     end
-    current_duration = sound_file.duration or 2
-    current_start = GetTime()
 end)
 
 --------------------------UI-----------------------------------
@@ -933,10 +987,8 @@ function createMenu()
     line:SetPoint("BOTTOMRIGHT")
     PixelUtil.SetHeight(line, 1)
 
-    local muteChip = toolbar_chip(frame, "Mute", function() return muted end, function(value)
-        muted = value
-        db.muted = value
-    end, "Mute", "Keine Sounds abspielen oder senden.")
+    local muteChip = toolbar_chip(frame, "Mute", function() return muted end, set_muted,
+        "Mute", "Keine Sounds abspielen oder senden.")
     muteChip:SetPoint("TOPLEFT", header, "BOTTOMLEFT", SIDE, -GAP)
     local guildChip = toolbar_chip(frame, "Gilde", function() return db.guild_enabled end,
         function(value) db.guild_enabled = value end,
@@ -1160,15 +1212,9 @@ end
 name_space.api = {
     db = function() return db end,
     guild_range = GUILD_RANGE,
+    far_volume = VOL_MIN,
     is_muted = function() return muted end,
-    set_muted = function(value)
-        muted = value
-        db.muted = value
-        if updateMuteButtons then updateMuteButtons() end
-    end,
-    set_distance_volume = function(value)
-        db.distance_volume = value
-        if not value then restore_volume() end
-    end,
+    set_muted = set_muted,
+    set_distance_volume = function(value) db.distance_volume = value end,
     toggle_frame = function() toggle_frame() end,
 }
