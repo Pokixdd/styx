@@ -54,6 +54,7 @@ C_TradeSkillUI = {
     GetProfessionInfoBySkillLineID = function(id) return { professionID = id, professionName = "", skillLevel = 0, maxSkillLevel = 0 } end,
     GetTradeSkillDisplayName = function(id) return displayNames[id] end,
     GetTradeSkillLineForRecipe = function(id) if spells[id] then return 2485, "Classic Alchemy", ALCHEMY end end,
+    GetRecipeLink = function(id) if spells[id] then return "|Henchant:" .. id .. "|h" end end,
 }
 
 local skills = {
@@ -93,6 +94,8 @@ GetNumGuildTradeSkill = function() return #guildSkills end
 GetGuildTradeSkillInfo = function(i) if guildSkills[i] then return unpack(guildSkills[i], 1, 14) end end
 
 ChatFrameUtil = { SendTell = function(name, frame) env.tell = { name = name, frame = frame } end }
+IsModifiedClick = function() return env.shift == true end
+HandleModifiedItemClick = function(link) env.linked = link return link ~= nil end
 
 local function encode(kind, payload)
     local serialized = LibStub("AceSerializer-3.0"):Serialize({ k = kind, p = payload })
@@ -368,6 +371,26 @@ step("pick a profession in the dropdown", function()
 end)
 T.check("profession dropdown filters recipes", recipes and recipes.filter.prof == ALCHEMY and recipes.profDrop.text:GetText() == "Alchemy"
     and #recipes.results.data == 2)
+local linkedRow
+step("shift-click a recipe into chat", function()
+    recipes.results:SetHeight(400)
+    recipes.results:Refresh()
+    linkedRow = recipes.results.rows[2]
+    env.shift = true
+    linkedRow:Click()
+end)
+T.check("shift-click puts the recipe link in chat, selection stays", linkedRow and env.linked == "|Henchant:" .. linkedRow.item.id .. "|h"
+    and recipes.selected ~= linkedRow.item.id, tostring(env.linked))
+step("shift-click a recipe the client has no recipe link for", function()
+    local recipeLink = C_TradeSkillUI.GetRecipeLink
+    C_TradeSkillUI.GetRecipeLink = function() end
+    C_Spell.GetSpellLink = function(id) return "|Hspell:" .. id .. "|h" end
+    linkedRow:Click()
+    C_TradeSkillUI.GetRecipeLink, C_Spell.GetSpellLink, env.shift = recipeLink, nil, nil
+end)
+T.check("falls back to the spell link", linkedRow and env.linked == "|Hspell:" .. linkedRow.item.id .. "|h", tostring(env.linked))
+step("plain click still selects", function() linkedRow:Click() end)
+T.check("plain click selects the recipe", linkedRow and recipes.selected == linkedRow.item.id)
 step("whisper from the recipe detail", function()
     recipes.knowers:SetHeight(200)
     recipes.knowers:Refresh()

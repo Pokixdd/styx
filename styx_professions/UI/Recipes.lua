@@ -56,6 +56,10 @@ local function member_options(frame)
     return options
 end
 
+local function recipe_link(id)
+    return ns.TradeSkill("GetRecipeLink", id) or ns.Call(C_Spell.GetSpellLink, id)
+end
+
 local function result_row_factory(frame)
     return function(list)
         local row = W.Row(list, frame)
@@ -72,7 +76,10 @@ local function result_row_factory(frame)
         row.detail = UI.Text(row, "", 11, "regular", C.muted)
         row.detail:SetPoint("TOPLEFT", row.icon, "RIGHT", 10, -3)
         row.detail:SetPoint("TOPRIGHT", row, "RIGHT", -60, -3)
-        row:SetScript("OnClick", function(self) frame:Select(self.item.id) end)
+        row:SetScript("OnClick", function(self)
+            if IsModifiedClick() and HandleModifiedItemClick(recipe_link(self.item.id)) then return end
+            frame:Select(self.item.id)
+        end)
         row:HookScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetSpellByID(self.item.id)
