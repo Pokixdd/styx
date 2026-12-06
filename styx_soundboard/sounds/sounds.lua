@@ -29,6 +29,7 @@ name_space.sound_dict["ruhig"] = {path = "Interface\\AddOns\\styx_soundboard\\so
 name_space.sound_dict["sheep"] = {path = "Interface\\AddOns\\styx_soundboard\\sounds\\aron_sheep.ogg", duration = 8, group = "aron"}
 name_space.sound_dict["so-shit-maen"] = {path = "Interface\\AddOns\\styx_soundboard\\sounds\\aron_so-shit-maen.ogg", duration = 5, group = "aron"}
 name_space.sound_dict["teaching-class"] = {path = "Interface\\AddOns\\styx_soundboard\\sounds\\aron_teaching-class.ogg", duration = 7, group = "aron"}
+name_space.sound_dict["translate"] = {path = "Interface\\AddOns\\styx_soundboard\\sounds\\aron_translate.ogg", duration = 18, group = "aron"}
 name_space.sound_dict["trolling"] = {path = "Interface\\AddOns\\styx_soundboard\\sounds\\aron_trolling.ogg", duration = 5, group = "aron"}
 name_space.sound_dict["verpiss-dich"] = {path = "Interface\\AddOns\\styx_soundboard\\sounds\\aron_verpiss-dich.ogg", duration = 2, group = "aron"}
 name_space.sound_dict["aufwachen"] = {path = "Interface\\AddOns\\styx_soundboard\\sounds\\beclouded_aufwachen.ogg", duration = 2, group = "beclouded"}
@@ -200,6 +201,7 @@ name_space.sound_dict["deplete"] = {path = "Interface\\AddOns\\styx_soundboard\\
 name_space.sound_dict["du-raffst-es-nicht"] = {path = "Interface\\AddOns\\styx_soundboard\\sounds\\styx_du-raffst-es-nicht.ogg", duration = 2, group = "styx"}
 name_space.sound_dict["gefallt-dir-das"] = {path = "Interface\\AddOns\\styx_soundboard\\sounds\\styx_gefallt-dir-das.ogg", duration = 2, group = "styx"}
 name_space.sound_dict["gz-minas"] = {path = "Interface\\AddOns\\styx_soundboard\\sounds\\styx_gz-minas.ogg", duration = 1, group = "styx"}
+name_space.sound_dict["healme"] = {path = "Interface\\AddOns\\styx_soundboard\\sounds\\styx_healme.ogg", duration = 2, group = "styx"}
 name_space.sound_dict["heilung-lenny"] = {path = "Interface\\AddOns\\styx_soundboard\\sounds\\styx_heilung-lenny.ogg", duration = 3, group = "styx"}
 name_space.sound_dict["held-der-eisigen-weiten"] = {path = "Interface\\AddOns\\styx_soundboard\\sounds\\styx_held-der-eisigen-weiten.ogg", duration = 3, group = "styx"}
 name_space.sound_dict["hrn"] = {path = "Interface\\AddOns\\styx_soundboard\\sounds\\styx_hrn.ogg", duration = 1, group = "styx"}

@@ -94,10 +94,10 @@ local frame = styxSoundboardFrame
 T.check("sound window is styx-styled (no old backdrop)", frame._template == nil and frame._w >= 300 and frame._h >= 380, tostring(frame._template))
 local list = find(function(f) return f.rows and f.SetData and f:GetParent() and f:GetParent():GetParent() == frame end)
 list._h = 520
-T.check("list shows every sound", list and #list.data == 263, list and #list.data)
+T.check("list shows every sound", list and #list.data == 265, list and #list.data)
 local search = find(function(f) return f.placeholder and f.placeholder._text == "Sound suchen ..." end)
 search:SetText("aron")
-T.check("search filters by group", #list.data == 31, #list.data)
+T.check("search filters by group", #list.data == 32, #list.data)
 search:SetText("sheep")
 T.check("search filters by name", #list.data == 1 and list.data[1] == "sheep", list.data[1])
 env.sent = {}

@@ -27,6 +27,7 @@
 /sb sheep
 /sb so-shit-maen
 /sb teaching-class
+/sb translate
 /sb trolling
 /sb verpiss-dich
 /sb aufwachen
@@ -198,6 +199,7 @@
 /sb du-raffst-es-nicht
 /sb gefallt-dir-das
 /sb gz-minas
+/sb healme
 /sb heilung-lenny
 /sb held-der-eisigen-weiten
 /sb hrn
