@@ -147,6 +147,23 @@ end
 local bar0 = find(function(f) return f._kind == "StatusBar" and f:GetParent() == frame end)
 T.check("cooldown bar and search anchored edge to edge", edge_to_edge(bar0) and edge_to_edge(search))
 
+local function inside(f, root)
+    while f do
+        if f == root then return true end
+        f = f:GetParent()
+    end
+end
+local windowVolume = find(function(f) return f._kind == "Slider" and inside(f, frame) end)
+local pageVolume = find(function(f) return f._kind == "Slider" and inside(f, page) end)
+T.check("sound window has a volume slider across the window", windowVolume and windowVolume:GetValue() == db.volume * 100
+    and edge_to_edge(windowVolume:GetParent():GetParent()), windowVolume and windowVolume:GetValue())
+windowVolume._scripts.OnValueChanged(windowVolume, 40, true)
+T.check("window volume slider sets the soundboard volume and moves the styx page slider",
+    db.volume == 0.4 and pageVolume:GetValue() == 40, pageVolume and pageVolume:GetValue())
+pageVolume._scripts.OnValueChanged(pageVolume, 100, true)
+T.check("styx page volume slider moves the window slider", db.volume == 1 and windowVolume:GetValue() == 100,
+    windowVolume:GetValue())
+
 SlashCmdList.SB("mute")
 T.check("/sb mute sets mute", db.muted == true)
 SlashCmdList.SB("unmute")

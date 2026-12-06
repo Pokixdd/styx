@@ -307,6 +307,11 @@ local function set_muted(value)
     if updateMuteButtons then updateMuteButtons() end
 end
 
+local function set_volume(value)
+    db.volume = value
+    styx.callbacks:Fire("SOUNDBOARD_VOLUME")
+end
+
 SLASH_SB1 = "/sb"
 SLASH_SB2 = "/soundboard"
 SlashCmdList["SB"] = function(input)
@@ -820,6 +825,7 @@ local SIDE              = 12
 local GAP               = 10
 local CHIP_GAP          = 8
 local CHIP_HEIGHT       = 26
+local VOLUME_HEIGHT     = 24
 local TABS_HEIGHT       = 32
 local COOLDOWN_REFRESH  = 0.2
 local COOLDOWN_ALPHA    = 0.45
@@ -1001,6 +1007,26 @@ function createMenu()
     colorChip:SetPoint("LEFT", guildChip, "RIGHT", CHIP_GAP, 0)
     updateMuteButtons = function() muteChip:Refresh() end
 
+    local volumeRow = CreateFrame("Frame", nil, frame)
+    volumeRow:SetPoint("TOPLEFT", header, "BOTTOMLEFT", SIDE, -(GAP * 2 + CHIP_HEIGHT))
+    volumeRow:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", -SIDE, -(GAP * 2 + CHIP_HEIGHT))
+    volumeRow:SetHeight(VOLUME_HEIGHT)
+    local speaker = CreateFrame("Frame", nil, volumeRow)
+    speaker:SetSize(16, 16)
+    speaker:SetPoint("LEFT")
+    speaker:EnableMouse(true)
+    UI.Icon(speaker, "volume-2", 16):SetAllPoints()
+    speaker:SetScript("OnEnter", function(self)
+        show_tooltip(self, "Lautstaerke", "Wie laut Soundboard-Sounds fuer dich spielen.",
+            "Gleiche Einstellung wie im styx-Fenster unter Soundboard.")
+    end)
+    speaker:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    local volume = UI.Slider(volumeRow, 0, 100, 5, function() return db.volume * 100 end,
+        function(value) set_volume(value / 100) end, nil, function(value) return FormatPercentage(value / 100, true) end)
+    volume:SetPoint("LEFT", speaker, "RIGHT", 10, 0)
+    volume:SetPoint("RIGHT")
+    styx.RegisterCallback(volume, "SOUNDBOARD_VOLUME", function() volume:Refresh() end)
+
     local query, favouritesOnly = "", false
     local panel, list, empty
     local function refresh_list(resetScroll)
@@ -1020,11 +1046,11 @@ function createMenu()
         favouritesOnly = key == "fav"
         if list then refresh_list(true) end
     end)
-    tabs:SetPoint("TOPLEFT", header, "BOTTOMLEFT", SIDE, -(GAP * 2 + CHIP_HEIGHT))
+    tabs:SetPoint("TOPLEFT", header, "BOTTOMLEFT", SIDE, -(GAP * 3 + CHIP_HEIGHT + VOLUME_HEIGHT))
 
     statusBar = CreateFrame("StatusBar", nil, frame)
     statusBar:SetPoint("TOPLEFT", tabs, "BOTTOMLEFT", 0, -GAP)
-    statusBar:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", -SIDE, -(GAP * 3 + CHIP_HEIGHT + TABS_HEIGHT))
+    statusBar:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", -SIDE, -(GAP * 4 + CHIP_HEIGHT + VOLUME_HEIGHT + TABS_HEIGHT))
     statusBar:SetHeight(18)
     statusBar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
     UI.Fill(statusBar, C.track)
@@ -1215,6 +1241,7 @@ name_space.api = {
     far_volume = VOL_MIN,
     is_muted = function() return muted end,
     set_muted = set_muted,
+    set_volume = set_volume,
     set_distance_volume = function(value) db.distance_volume = value end,
     toggle_frame = function() toggle_frame() end,
 }

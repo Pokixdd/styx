@@ -22,10 +22,11 @@ styx:RegisterPage({
 
         settings:Header(L["Playback"])
         settings:Toggle(L["Mute"], api.is_muted, api.set_muted, L["Stops playing and sending sounds."])
-        settings:Slider(L["Volume"], 0, 100, 5, function() return db.volume * 100 end,
-            function(value) db.volume = value / 100 end,
+        local volume = settings:Slider(L["Volume"], 0, 100, 5, function() return db.volume * 100 end,
+            function(value) api.set_volume(value / 100) end,
             function(value) return FormatPercentage(value / 100, true) end,
             L["Separate from your Dialog volume: the game's Dialog channel is set to this only while a sound plays. If Dialog is turned off in the game's sound settings, sounds play at your Master volume instead."])
+        styx.RegisterCallback(volume, "SOUNDBOARD_VOLUME", function() volume:Refresh() end)
         settings:Toggle(L["Volume by distance"], function() return db.distance_volume end, api.set_distance_volume,
             string.format(L["Sounds get quieter with distance, down to %s of your volume at %d yards and beyond."],
                 FormatPercentage(api.far_volume, true), api.guild_range))
