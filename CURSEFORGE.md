@@ -1,4 +1,4 @@
-**The guild addon for WoW Forever.** One window for your whole guild: a soundboard, guild members on the map, professions, recipes and craft orders, gear inspect and a raid planner.
+**The guild addon for WoW Forever.** One window for your whole guild: a soundboard, professions, recipes and craft orders, gear inspect and a raid planner.
 
 Every module is its own addon: keep what you use and switch off the rest.
 
@@ -10,11 +10,6 @@ Every module is its own addon: keep what you use and switch off the rest.
 - Sound list with search, favorites and cooldowns: `/sb show`
 - Sound names autocomplete while you type `/sb` or `/sbg` in chat
 - Mute, distance volume and guild sounds can be switched off any time
-
-### styx Map Dots
-- Guild members as class-colored dots on the world map
-- Share your position with the guild or keep it to yourself, and pick your dot size
-- Party and raid members are left out, the game already shows them
 
 ### styx Professions
 - Every guild member's professions and skill levels in one overview
@@ -54,4 +49,4 @@ Every module is its own addon: keep what you use and switch off the rest.
 ## Good to know
 - Made for **WoW Forever**
 - styx shows guild data from members who run styx too. Everything travels as in-game addon messages to your guild or group, nothing leaves the game
-- Coming from xSoundboard or GuildMapDots? styx replaces them and offers to turn the old ones off. Your soundboard favorites and settings carry over, and Map Dots still sees GuildMapDots users
+- Coming from xSoundboard? styx replaces it and offers to turn the old one off. Your soundboard favorites and settings carry over

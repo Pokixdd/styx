@@ -15,7 +15,7 @@ to_tga() { ffmpeg -nostdin -loglevel error -y -i "$1" -vf "scale=$3:$3:flags=lan
 to_tga "$LOGO" "$MEDIA/Logo.tga" 256
 to_tga "$LOGO" "$MEDIA/LogoSmall.tga" 64
 
-ICONS="house settings search x check chevron-down chevron-right rotate-ccw music map-pinned hammer shirt swords
+ICONS="house settings search x check chevron-down chevron-right rotate-ccw music hammer shirt swords
 users user user-plus lock star info grip-vertical trash-2 refresh-cw volume-2 circle-help"
 for name in $ICONS; do
     curl -fsSL "$LUCIDE/icons/$name.svg" | sed 's/currentColor/#ffffff/g' > "$WORK/$name.svg"
